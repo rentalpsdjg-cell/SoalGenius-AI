@@ -110,30 +110,44 @@
                 </h2>
 
                 <form id="generatorForm" class="space-y-4">
-                    <!-- Input Mata Pelajaran -->
+                    <!-- Mata Pelajaran / Topik -->
                     <div>
                         <label for="subjectInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
                             Mata Pelajaran / Topik <span class="text-rose-500">*</span>
                         </label>
-                        <input type="text" id="subjectInput" required
-                            placeholder="Contoh: Informatika - Microsoft Word"
-                            value="Informatika - Microsoft Word"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-                        <p class="text-[11px] text-slate-500 mt-1">Bisa diisi mapel umum atau materi spesifik.</p>
+                        <div class="relative">
+                            <input type="text" id="subjectInput" required
+                                placeholder="Contoh: Informatika - Microsoft Word, PAI, Matematika..."
+                                class="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                            <i class="fa-solid fa-book text-slate-400 absolute right-3.5 top-3 text-sm"></i>
+                        </div>
                     </div>
 
-                    <!-- Tingkat / Jenjang -->
-                    <div>
-                        <label for="gradeInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Jenjang / Kelas
-                        </label>
-                        <select id="gradeInput"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
-                            <option value="SD / MI">SD / MI</option>
-                            <option value="SMP / MTs" selected>SMP / MTs</option>
-                            <option value="SMA / SMK / MA">SMA / SMK / MA</option>
-                            <option value="Perguruan Tinggi / Umum">Perguruan Tinggi / Umum</option>
-                        </select>
+                    <!-- Tingkat / Jenjang & Kelas Dinamis -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="gradeInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Jenjang
+                            </label>
+                            <select id="gradeInput"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                                <option value="SD / MI">SD / MI</option>
+                                <option value="SMP / MTs" selected>SMP / MTs</option>
+                                <option value="SMA / SMK / MA">SMA / SMK / MA</option>
+                                <option value="Perguruan Tinggi / Umum">Perguruan Tinggi / Umum</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="classLevelInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Tingkat / Kelas
+                            </label>
+                            <select id="classLevelInput"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                                <option value="Kelas 7">Kelas 7</option>
+                                <option value="Kelas 8">Kelas 8</option>
+                                <option value="Kelas 9" selected>Kelas 9</option>
+                            </select>
+                        </div>
                     </div>
 
                     <!-- Jumlah Soal Grid -->
@@ -589,6 +603,39 @@
             document.getElementById(id).addEventListener('input', syncExamHeader);
         });
 
+        // Data opsi Tingkat / Kelas sesuai Jenjang Pendidikan
+        const gradeClassMap = {
+            'SD / MI': ['Kelas 1', 'Kelas 2', 'Kelas 3', 'Kelas 4', 'Kelas 5', 'Kelas 6'],
+            'SMP / MTs': ['Kelas 7', 'Kelas 8', 'Kelas 9'],
+            'SMA / SMK / MA': ['Kelas 10 (X)', 'Kelas 11 (XI)', 'Kelas 12 (XII)'],
+            'Perguruan Tinggi / Umum': [
+                'Semester 1', 'Semester 2', 'Semester 3', 'Semester 4',
+                'Semester 5', 'Semester 6', 'Semester 7', 'Semester 8 / Akhir', 'Umum / Pelatihan'
+            ]
+        };
+
+        const gradeSelect = document.getElementById('gradeInput');
+        const classLevelSelect = document.getElementById('classLevelInput');
+
+        function updateClassLevelOptions(autoSyncHeader = true) {
+            const selectedGrade = gradeSelect.value;
+            const levels = gradeClassMap[selectedGrade] || ['Umum'];
+            classLevelSelect.innerHTML = levels.map((lvl, idx) =>
+                `<option value="${lvl}" ${idx === 0 ? 'selected' : ''}>${lvl}</option>`
+            ).join('');
+
+            if (autoSyncHeader) {
+                document.getElementById('classMajorInput').value = classLevelSelect.value;
+                syncExamHeader();
+            }
+        }
+
+        gradeSelect.addEventListener('change', () => updateClassLevelOptions(true));
+        classLevelSelect.addEventListener('change', () => {
+            document.getElementById('classMajorInput').value = classLevelSelect.value;
+            syncExamHeader();
+        });
+
         // Sinkronisasi otomatis Judul Ujian saat memilih Latihan Soal vs Ulangan / Ujian
         document.querySelectorAll('input[name="examPurpose"]').forEach(radio => {
             radio.addEventListener('change', (e) => {
@@ -697,6 +744,7 @@
 
             const subject = document.getElementById('subjectInput').value.trim();
             const grade = document.getElementById('gradeInput').value;
+            const classLevel = document.getElementById('classLevelInput').value;
             const pgCount = parseInt(document.getElementById('pgCount').value, 10) || 0;
             const essayCount = parseInt(document.getElementById('essayCount').value, 10) || 0;
             const optionCount = parseInt(document.querySelector('input[name="optionType"]:checked').value, 10);
@@ -726,7 +774,8 @@ Pastikan opsi pilihan ganda selalu berjumlah tepat ${optionCount} opsi (${option
                 const userPrompt = `Buatkan soal untuk:
 - Jenis / Tujuan Evaluasi: ${examPurpose} (${examPurpose === 'Latihan Soal' ? 'fokus pada pemantapan konsep, latihan mandiri/tugas harian, dan pemahaman bertahap' : 'fokus pada evaluasi resmi ulangan harian/ujian semester dengan standar penilaian formal'})
 - Mata Pelajaran / Topik: ${subject}
-- Jenjang / Kelas: ${grade}
+- Jenjang Pendidikan: ${grade}
+- Tingkat / Kelas: ${classLevel} (sesuaikan materi, bahasa, dan standar kompetensi kurikulum untuk ${grade} ${classLevel})
 - Tingkat Kesulitan: ${difficulty}
 - Jumlah Soal Pilihan Ganda: ${pgCount} soal (masing-masing ${optionCount} opsi jawaban: ${optionLetters.join(', ')})
 - Jumlah Soal Esai: ${essayCount} soal
