@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Generator Soal & Kunci Jawaban</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2pdf.js untuk ekspor langsung ke file PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Styling khusus untuk mode cetak / print */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 15mm;
+            }
+            html, body {
+                background: #ffffff !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            header, .no-print, #toastNotification {
+                display: none !important;
+            }
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                display: block !important;
+            }
+            .grid {
+                display: block !important;
+            }
+            #printableArea {
+                width: 100% !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+            }
+            #answerKeySection {
+                page-break-before: always;
+                break-before: page;
+            }
+        }
+        /* Animasi loading pulse halus */
+        .shimmer {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Navbar / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-file-signature text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">SoalGenius AI</h1>
+                    <p class="text-xs text-slate-500">Pembuat Soal PG & Esai Otomatis</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+                    Siap Digunakan
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Notifikasi Toast (Pengganti Alert) -->
+        <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none no-print">
+            <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+                <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+                <span id="toastMessage">Pesan notifikasi</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- Panel Kiri: Form Pengaturan Soal -->
+            <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 no-print sticky top-24">
+                <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-indigo-600"></i>
+                    Pengaturan Soal
+                </h2>
+
+                <form id="generatorForm" class="space-y-4">
+                    <!-- Input Mata Pelajaran -->
+                    <div>
+                        <label for="subjectInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Mata Pelajaran / Topik <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="subjectInput" required
+                            placeholder="Contoh: Informatika - Microsoft Word"
+                            value="Informatika - Microsoft Word"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                        <p class="text-[11px] text-slate-500 mt-1">Bisa diisi mapel umum atau materi spesifik.</p>
+                    </div>
+
+                    <!-- Tingkat / Jenjang -->
+                    <div>
+                        <label for="gradeInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Jenjang / Kelas
+                        </label>
+                        <select id="gradeInput"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                            <option value="SD / MI">SD / MI</option>
+                            <option value="SMP / MTs" selected>SMP / MTs</option>
+                            <option value="SMA / SMK / MA">SMA / SMK / MA</option>
+                            <option value="Perguruan Tinggi / Umum">Perguruan Tinggi / Umum</option>
+                        </select>
+                    </div>
+
+                    <!-- Jumlah Soal Grid -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="pgCount" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Jumlah PG
+                            </label>
+                            <input type="number" id="pgCount" min="0" max="40" value="10" required
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                        </div>
+                        <div>
+                            <label for="essayCount" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Jumlah Esai
+                            </label>
+                            <input type="number" id="essayCount" min="0" max="20" value="5" required
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                        </div>
+                    </div>
+
+                    <!-- Opsi Pilihan Ganda (A-D atau A-E) -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Opsi Pilihan Ganda
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="optionType" value="4" class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition-all">
+                                    A, B, C, D (4 Opsi)
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="optionType" value="5" checked class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition-all">
+                                    A, B, C, D, E (5 Opsi)
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Tingkat Kesulitan -->
+                    <div>
+                        <label for="difficultyInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Tingkat Kesulitan
+                        </label>
+                        <select id="difficultyInput"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                            <option value="Mudah (C1 - C2)">Mudah (Pemahaman Dasar)</option>
+                            <option value="Sedang (C3 - C4)" selected>Sedang (Standar Ujian)</option>
+                            <option value="Sulit / HOTS (C4 - C6)">Sulit / HOTS (Analisis)</option>
+                        </select>
+                    </div>
+
+                    <!-- Tujuan / Jenis Evaluasi (Latihan atau Ulangan) -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Tujuan / Jenis Soal
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="examPurpose" value="Latihan Soal" class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-600 peer-checked:text-emerald-700 transition-all">
+                                    <i class="fa-solid fa-book-open mr-1"></i>Latihan Soal
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="examPurpose" value="Ulangan / Ujian" checked class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition-all">
+                                    <i class="fa-solid fa-file-pen mr-1"></i>Ulangan / Ujian
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Identitas Naskah Ujian (Manual & Live Update) -->
+                    <div class="pt-3 border-t border-slate-200 space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-id-card"></i>
+                            Identitas Naskah Ujian (Manual)
+                        </h3>
+
+                        <div>
+                            <label for="examTitleInput" class="block text-xs font-semibold text-slate-700 mb-1">Judul Ujian</label>
+                            <input type="text" id="examTitleInput" value="SOAL UJIAN SEMESTER GANJIL"
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="academicYearInput" class="block text-xs font-semibold text-slate-700 mb-1">Tahun Ajaran</label>
+                                <input type="text" id="academicYearInput" value="2026/2027"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="semesterInput" class="block text-xs font-semibold text-slate-700 mb-1">Semester</label>
+                                <input type="text" id="semesterInput" value="Ganjil"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="classMajorInput" class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Jurusan</label>
+                                <input type="text" id="classMajorInput" value="XI (Semua Jurusan)"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="durationInput" class="block text-xs font-semibold text-slate-700 mb-1">Waktu Ujian</label>
+                                <input type="text" id="durationInput" value="90 Menit"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="teacherNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Nama Guru Mapel</label>
+                            <input type="text" id="teacherNameInput" placeholder="Contoh: Ahmad Fauzi, S.Pd." value=".........................................."
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <!-- Upload Kop Sekolah -->
+                    <div class="pt-3 border-t border-slate-200">
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center justify-between">
+                            <span>Kop Sekolah (Opsional)</span>
+                            <button type="button" id="removeKopBtn" class="hidden text-xs font-medium text-rose-600 hover:text-rose-700 cursor-pointer">
+                                <i class="fa-solid fa-trash-can mr-1"></i>Hapus Kop
+                            </button>
+                        </label>
+                        
+                        <label for="kopUploadInput" id="kopDropzone" class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-indigo-50/50 hover:border-indigo-400 transition-all p-2 text-center">
+                            <div id="kopPlaceholder" class="flex flex-col items-center justify-center">
+                                <i class="fa-solid fa-cloud-arrow-up text-indigo-500 text-lg mb-1"></i>
+                                <p class="text-xs font-medium text-slate-600">Klik untuk unggah gambar Kop</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">Format: PNG, JPG, JPEG</p>
+                            </div>
+                            <img id="kopMiniPreview" src="" alt="Preview Kop" class="hidden max-h-16 w-auto object-contain rounded">
+                            <input id="kopUploadInput" type="file" accept="image/*" class="hidden" />
+                        </label>
+                    </div>
+
+                    <!-- Tombol Submit -->
+                    <button type="submit" id="generateBtn"
+                        class="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold py-3 px-4 rounded-xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Buat Soal Otomatis</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Panel Kanan: Area Canvas / Hasil Dokumen -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+                
+                <!-- Toolbar Aksi (Muncul saat soal sudah ada) -->
+                <div id="actionToolbar" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:px-5 flex flex-wrap items-center justify-between gap-3 no-print">
+                    <div class="flex items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer select-none">
+                            <input type="checkbox" id="toggleAnswersCheckbox" checked class="sr-only peer">
+                            <div class="relative w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                            <span class="ml-2 text-xs font-semibold text-slate-700">Kunci Jawaban</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+                        <button type="button" id="addPgManualBtn"
+                            class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Tambah PG</span>
+                        </button>
+                        <button type="button" id="addEssayManualBtn"
+                            class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Tambah Esai</span>
+                        </button>
+                        <button type="button" id="copyBtn"
+                            class="flex-1 sm:flex-none px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>Salin Teks</span>
+                        </button>
+                        <button type="button" id="downloadDocBtn"
+                            class="flex-1 sm:flex-none px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-file-word"></i>
+                            <span>Unduh .DOC</span>
+                        </button>
+                        <button type="button" id="downloadPdfBtn"
+                            class="flex-1 sm:flex-none px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <span>Simpan PDF</span>
+                        </button>
+                        <button type="button" id="printBtn"
+                            class="flex-1 sm:flex-none px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+                            <i class="fa-solid fa-print"></i>
+                            <span>Cetak</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kertas Dokumen / Canvas -->
+                <div id="printableArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 transition-all">
+                    
+                    <!-- State Kosong Awal -->
+                    <div id="emptyState" class="py-12 flex flex-col items-center justify-center text-center max-w-md mx-auto">
+                        <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+                            <i class="fa-solid fa-file-lines text-2xl"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900 mb-2">Lembar Kerja Soal Kosong</h3>
+                        <p class="text-sm text-slate-500 leading-relaxed mb-6">
+                            Ketik mata pelajaran atau topik di panel sebelah kiri, atur jumlah soal Pilihan Ganda dan Esai yang diinginkan, lalu klik <strong>Buat Soal Otomatis</strong>.
+                        </p>
+                        <div class="flex flex-wrap justify-center gap-2 text-xs text-slate-500">
+                            <span class="px-3 py-1.5 bg-slate-100 rounded-lg">✨ Format Rapi</span>
+                            <span class="px-3 py-1.5 bg-slate-100 rounded-lg">🔑 Kunci Jawaban Otomatis</span>
+                            <span class="px-3 py-1.5 bg-slate-100 rounded-lg">✏️ Edit & Tambah Manual</span>
+                        </div>
+                        <button type="button" id="startBlankManualBtn"
+                            class="mt-5 px-4 py-2.5 bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            <span>Atau Mulai Lembar Kosong & Buat Soal Sendiri</span>
+                        </button>
+                    </div>
+
+                    <!-- State Loading -->
+                    <div id="loadingState" class="hidden space-y-6 py-4">
+                        <div class="flex items-center gap-3 text-indigo-600 mb-6">
+                            <i class="fa-solid fa-circle-notch fa-spin text-xl"></i>
+                            <span class="font-semibold text-sm">AI sedang menyusun soal dan kunci jawaban untuk Anda...</span>
+                        </div>
+                        <div class="h-8 w-2/3 rounded-lg shimmer"></div>
+                        <div class="h-4 w-1/3 rounded-lg shimmer"></div>
+                        <div class="space-y-4 pt-4">
+                            <div class="h-24 w-full rounded-xl shimmer"></div>
+                            <div class="h-24 w-full rounded-xl shimmer"></div>
+                            <div class="h-24 w-full rounded-xl shimmer"></div>
+                        </div>
+                    </div>
+
+                    <!-- Konten Soal Hasil Generate -->
+                    <div id="documentContent" class="hidden text-slate-900">
+                        <!-- Area Kop Sekolah (Tampil jika diupload) -->
+                        <div id="docKopContainer" class="hidden mb-4">
+                            <img id="docKopImage" src="" alt="Kop Sekolah" class="w-full h-auto max-h-44 object-contain mx-auto">
+                        </div>
+
+                        <!-- Header Dokumen & Tabel Identitas Ujian -->
+                        <div class="border-b-2 border-slate-900 pb-4 mb-6">
+                            <div class="text-center mb-4">
+                                <h2 id="docExamTitle" class="text-lg sm:text-xl font-bold uppercase tracking-wide text-slate-900">SOAL UJIAN SEMESTER GANJIL</h2>
+                                <p class="text-sm sm:text-base font-bold uppercase text-slate-800">TAHUN AJARAN <span id="docAcademicYear">2026/2027</span></p>
+                            </div>
+
+                            <!-- Grid Identitas 2 Kolom Rapi seperti Lembar Ujian Resmi -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:text-sm text-slate-900 pt-2 border-t border-slate-300">
+                                <!-- Kolom Kiri -->
+                                <div class="space-y-1">
+                                    <div class="flex items-start">
+                                        <span class="w-32 shrink-0 font-semibold">Mata Pelajaran</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span id="docSubjectName" class="font-medium">Informatika - Microsoft Word</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="w-32 shrink-0 font-semibold">Kelas / Jurusan</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span id="docClassMajor">XI (Semua Jurusan)</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="w-32 shrink-0 font-semibold">Semester</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span id="docSemester">Ganjil</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="w-32 shrink-0 font-semibold">Guru Mapel</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span id="docTeacherName">..........................................</span>
+                                    </div>
+                                </div>
+
+                                <!-- Kolom Kanan -->
+                                <div class="space-y-1">
+                                    <div class="flex items-start">
+                                        <span class="w-24 shrink-0 font-semibold">Nama</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span class="tracking-widest text-slate-600 overflow-hidden">..........................................</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="w-24 shrink-0 font-semibold">Tanggal</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span class="tracking-widest text-slate-600 overflow-hidden">..........................................</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="w-24 shrink-0 font-semibold">Waktu</span>
+                                        <span class="w-3 shrink-0 font-semibold">:</span>
+                                        <span id="docDuration">90 Menit</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bagian A: Pilihan Ganda -->
+                        <div id="pgSection" class="mb-8">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <h3 class="text-base sm:text-lg font-bold uppercase">A. SOAL PILIHAN GANDA</h3>
+                                <button type="button" onclick="openQuestionModal('pg', -1)" class="no-print text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-plus mr-1"></i>Tambah Soal PG
+                                </button>
+                            </div>
+                            <p id="pgInstruction" class="text-sm text-slate-600 italic mb-4">Pilihlah salah satu jawaban yang paling tepat (A, B, C, D, atau E)!</p>
+                            <div id="pgList" class="space-y-5 text-sm sm:text-base leading-relaxed">
+                                <!-- Item soal PG dirender di sini -->
+                            </div>
+                        </div>
+
+                        <!-- Bagian B: Esai -->
+                        <div id="essaySection" class="mb-8">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <h3 id="essaySectionTitle" class="text-base sm:text-lg font-bold uppercase">B. SOAL ESAI</h3>
+                                <button type="button" onclick="openQuestionModal('essay', -1)" class="no-print text-xs font-semibold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-plus mr-1"></i>Tambah Soal Esai
+                                </button>
+                            </div>
+                            <p class="text-sm text-slate-600 italic mb-4">Jawablah pertanyaan-pertanyaan di bawah ini dengan singkat dan jelas!</p>
+                            <div id="essayList" class="space-y-4 text-sm sm:text-base leading-relaxed">
+                                <!-- Item soal Esai dirender di sini -->
+                            </div>
+                        </div>
+
+                        <!-- Bagian C: Kunci Jawaban & Pedoman Penskoran -->
+                        <div id="answerKeySection" class="pt-6 border-t-2 border-dashed border-slate-300 mt-8">
+                            <div class="bg-slate-50 rounded-xl p-5 sm:p-6 border border-slate-200">
+                                <h3 class="text-base sm:text-lg font-bold uppercase text-indigo-950 mb-4 flex items-center gap-2">
+                                    <i class="fa-solid fa-key text-indigo-600 no-print"></i>
+                                    KUNCI JAWABAN & PEDOMAN PENSKORAN
+                                </h3>
+                                
+                                <div id="pgAnswerContainer" class="mb-5">
+                                    <h4 class="font-bold text-sm text-slate-800 mb-2">Kunci Jawaban Pilihan Ganda:</h4>
+                                    <div id="pgAnswerGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-sm">
+                                        <!-- Kunci PG dirender di sini -->
+                                    </div>
+                                </div>
+
+                                <div id="essayAnswerContainer">
+                                    <h4 class="font-bold text-sm text-slate-800 mb-2">Kunci Jawaban Esai:</h4>
+                                    <div id="essayAnswerList" class="space-y-3 text-sm text-slate-700 leading-relaxed">
+                                        <!-- Kunci Esai dirender di sini -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Tambah / Edit Soal Manual -->
+    <div id="questionModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 id="modalTitle" class="font-bold text-slate-900 text-base flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-indigo-600"></i>
+                    <span>Edit Soal</span>
+                </h3>
+                <button type="button" onclick="closeQuestionModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="questionModalForm" class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="modalQuestionType">
+                <input type="hidden" id="modalQuestionIndex">
+
+                <div>
+                    <label for="modalQuestionText" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Pertanyaan / Soal <span class="text-rose-500">*</span></label>
+                    <textarea id="modalQuestionText" rows="3" required placeholder="Ketik isi pertanyaan di sini..."
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <!-- Form Khusus Pilihan Ganda -->
+                <div id="modalPgFields" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-bold text-slate-700 uppercase">Pilihan Jawaban</label>
+                        <span class="text-[11px] text-slate-500">Pilih radio button untuk Kunci Jawaban</span>
+                    </div>
+                    <div id="modalOptionsContainer" class="space-y-2">
+                        <!-- Input opsi A-E dirender dinamis -->
+                    </div>
+                </div>
+
+                <!-- Form Khusus Esai -->
+                <div id="modalEssayFields" class="hidden">
+                    <label for="modalEssayAnswer" class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Kunci Jawaban Esai <span class="text-rose-500">*</span></label>
+                    <textarea id="modalEssayAnswer" rows="3" placeholder="Ketik kunci jawaban esai yang benar..."
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeQuestionModal()"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer">
+                        <i class="fa-solid fa-check mr-1"></i>Simpan Soal
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Hidden textarea untuk fallback copy clipboard -->
+    <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
+
+    <script>
+        // Konfigurasi API Gemini
+        const apiKey = ""; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // Referensi Elemen DOM
+        const generatorForm = document.getElementById('generatorForm');
+        const generateBtn = document.getElementById('generateBtn');
+        const emptyState = document.getElementById('emptyState');
+        const loadingState = document.getElementById('loadingState');
+        const documentContent = document.getElementById('documentContent');
+        const actionToolbar = document.getElementById('actionToolbar');
+        const toggleAnswersCheckbox = document.getElementById('toggleAnswersCheckbox');
+        const answerKeySection = document.getElementById('answerKeySection');
+
+        // Variabel penyimpan data soal terakhir
+        let currentQuizData = null;
+        let uploadedKopDataUrl = null;
+
+        // Sinkronisasi Live Input Identitas Naskah ke Lembar Dokumen
+        function syncExamHeader() {
+            const examTitle = document.getElementById('examTitleInput').value.trim() || 'SOAL UJIAN SEMESTER GANJIL';
+            const academicYear = document.getElementById('academicYearInput').value.trim() || '2026/2027';
+            const subjectName = document.getElementById('subjectInput').value.trim() || '-';
+            const classMajor = document.getElementById('classMajorInput').value.trim() || '-';
+            const semester = document.getElementById('semesterInput').value.trim() || '-';
+            const duration = document.getElementById('durationInput').value.trim() || '-';
+            const teacherName = document.getElementById('teacherNameInput').value.trim() || '..........................................';
+
+            document.getElementById('docExamTitle').textContent = examTitle;
+            document.getElementById('docAcademicYear').textContent = academicYear;
+            document.getElementById('docSubjectName').textContent = subjectName;
+            document.getElementById('docClassMajor').textContent = classMajor;
+            document.getElementById('docSemester').textContent = semester;
+            document.getElementById('docDuration').textContent = duration;
+            document.getElementById('docTeacherName').textContent = teacherName;
+        }
+
+        // Pasang event listener untuk live update identitas ujian
+        ['examTitleInput', 'academicYearInput', 'subjectInput', 'classMajorInput', 'semesterInput', 'durationInput', 'teacherNameInput'].forEach(id => {
+            document.getElementById(id).addEventListener('input', syncExamHeader);
+        });
+
+        // Sinkronisasi otomatis Judul Ujian saat memilih Latihan Soal vs Ulangan / Ujian
+        document.querySelectorAll('input[name="examPurpose"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const examTitleInput = document.getElementById('examTitleInput');
+                const semesterVal = (document.getElementById('semesterInput').value.trim() || 'GANJIL').toUpperCase();
+                if (e.target.value === 'Latihan Soal') {
+                    examTitleInput.value = `LEMBAR LATIHAN SOAL SEMESTER ${semesterVal}`;
+                } else {
+                    examTitleInput.value = `SOAL UJIAN SEMESTER ${semesterVal}`;
+                }
+                syncExamHeader();
+            });
+        });
+
+        // Handler Upload Kop Sekolah
+        const kopUploadInput = document.getElementById('kopUploadInput');
+        const kopPlaceholder = document.getElementById('kopPlaceholder');
+        const kopMiniPreview = document.getElementById('kopMiniPreview');
+        const removeKopBtn = document.getElementById('removeKopBtn');
+        const docKopContainer = document.getElementById('docKopContainer');
+        const docKopImage = document.getElementById('docKopImage');
+
+        kopUploadInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Harap pilih file gambar (PNG/JPG)!', true);
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                uploadedKopDataUrl = event.target.result;
+                
+                // Update preview mini di sidebar
+                kopMiniPreview.src = uploadedKopDataUrl;
+                kopMiniPreview.classList.remove('hidden');
+                kopPlaceholder.classList.add('hidden');
+                removeKopBtn.classList.remove('hidden');
+
+                // Update kop di dokumen utama
+                docKopImage.src = uploadedKopDataUrl;
+                docKopContainer.classList.remove('hidden');
+
+                showToast('Kop sekolah berhasil dipasang!');
+            };
+            reader.readAsDataURL(file);
+        });
+
+        removeKopBtn.addEventListener('click', () => {
+            uploadedKopDataUrl = null;
+            kopUploadInput.value = '';
+            
+            kopMiniPreview.src = '';
+            kopMiniPreview.classList.add('hidden');
+            kopPlaceholder.classList.remove('hidden');
+            removeKopBtn.classList.add('hidden');
+
+            docKopImage.src = '';
+            docKopContainer.classList.add('hidden');
+
+            showToast('Kop sekolah dihapus.');
+        });
+
+        // Fungsi menampilkan notifikasi toast pengganti alert()
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toastNotification');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = message;
+            if (isError) {
+                toastIcon.className = 'fa-solid fa-circle-exclamation text-rose-400';
+            } else {
+                toastIcon.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+
+        // Fungsi pemanggilan API dengan Exponential Backoff
+        async function fetchWithRetry(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Handler Submit Form
+        generatorForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const subject = document.getElementById('subjectInput').value.trim();
+            const grade = document.getElementById('gradeInput').value;
+            const pgCount = parseInt(document.getElementById('pgCount').value, 10) || 0;
+            const essayCount = parseInt(document.getElementById('essayCount').value, 10) || 0;
+            const optionCount = parseInt(document.querySelector('input[name="optionType"]:checked').value, 10);
+            const difficulty = document.getElementById('difficultyInput').value;
+            const examPurpose = document.querySelector('input[name="examPurpose"]:checked').value;
+
+            if (!subject) {
+                showToast('Harap masukkan nama mata pelajaran terlebih dahulu!', true);
+                return;
+            }
+
+            if (pgCount === 0 && essayCount === 0) {
+                showToast('Jumlah soal PG dan Esai tidak boleh keduanya 0!', true);
+                return;
+            }
+
+            // Update UI ke mode loading
+            setLoadingState(true);
+
+            try {
+                const optionLetters = optionCount === 4 ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D', 'E'];
+                
+                const systemPrompt = `Anda adalah guru profesional dan ahli pembuat soal kurikulum Indonesia. 
+Tugas Anda adalah membuat naskah soal evaluasi lengkap beserta kunci jawaban dalam Bahasa Indonesia yang baku, jelas, dan akurat.
+Pastikan opsi pilihan ganda selalu berjumlah tepat ${optionCount} opsi (${optionLetters.join(', ')}), dan kunci jawaban sesuai dengan huruf opsi yang benar.`;
+
+                const userPrompt = `Buatkan soal untuk:
+- Jenis / Tujuan Evaluasi: ${examPurpose} (${examPurpose === 'Latihan Soal' ? 'fokus pada pemantapan konsep, latihan mandiri/tugas harian, dan pemahaman bertahap' : 'fokus pada evaluasi resmi ulangan harian/ujian semester dengan standar penilaian formal'})
+- Mata Pelajaran / Topik: ${subject}
+- Jenjang / Kelas: ${grade}
+- Tingkat Kesulitan: ${difficulty}
+- Jumlah Soal Pilihan Ganda: ${pgCount} soal (masing-masing ${optionCount} opsi jawaban: ${optionLetters.join(', ')})
+- Jumlah Soal Esai: ${essayCount} soal
+
+Sertakan kunci jawaban yang tepat untuk semua soal pilihan ganda dan pembahasan/kunci jawaban yang ringkas dan jelas untuk semua soal esai.`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userPrompt }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                title: { type: "STRING", description: "Judul dokumen soal, misal: SOAL INFORMATIKA - MICROSOFT WORD" },
+                                multipleChoice: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            number: { type: "INTEGER" },
+                                            question: { type: "STRING" },
+                                            options: {
+                                                type: "ARRAY",
+                                                items: {
+                                                    type: "OBJECT",
+                                                    properties: {
+                                                        letter: { type: "STRING", description: "Huruf opsi: A, B, C, D, atau E" },
+                                                        text: { type: "STRING", description: "Teks pilihan jawaban tanpa awalan huruf" }
+                                                    },
+                                                    required: ["letter", "text"]
+                                                }
+                                            },
+                                            correctAnswer: { type: "STRING", description: "Satu huruf kapital jawaban benar (A/B/C/D/E)" }
+                                        },
+                                        required: ["number", "question", "options", "correctAnswer"]
+                                    }
+                                },
+                                essay: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            number: { type: "INTEGER" },
+                                            question: { type: "STRING" },
+                                            answer: { type: "STRING", description: "Kunci jawaban singkat dan jelas" }
+                                        },
+                                        required: ["number", "question", "answer"]
+                                    }
+                                }
+                            },
+                            required: ["title", "multipleChoice", "essay"]
+                        }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error("Respons AI kosong.");
+
+                const parsedData = JSON.parse(rawText);
+                currentQuizData = {
+                    ...parsedData,
+                    subject,
+                    grade,
+                    difficulty,
+                    optionCount
+                };
+
+                renderQuizDocument(currentQuizData);
+                showToast('Soal & kunci jawaban berhasil dibuat!');
+
+            } catch (error) {
+                console.error('Error generating questions:', error);
+                showToast('Gagal membuat soal. Silakan coba lagi beberapa saat.', true);
+                setLoadingState(false, true);
+            }
+        });
+
+        // Mengatur tampilan state loading
+        function setLoadingState(isLoading, isError = false) {
+            if (isLoading) {
+                generateBtn.disabled = true;
+                generateBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Sedang Membuat...</span>';
+                generateBtn.classList.add('opacity-75', 'cursor-not-allowed');
+                
+                emptyState.classList.add('hidden');
+                documentContent.classList.add('hidden');
+                actionToolbar.classList.add('hidden');
+                loadingState.classList.remove('hidden');
+            } else {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i><span>Buat Soal Otomatis</span>';
+                generateBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                loadingState.classList.add('hidden');
+
+                if (isError && !currentQuizData) {
+                    emptyState.classList.remove('hidden');
+                } else if (currentQuizData) {
+                    documentContent.classList.remove('hidden');
+                    actionToolbar.classList.remove('hidden');
+                }
+            }
+        }
+
+        // Render data soal ke dalam lembar dokumen HTML
+        function renderQuizDocument(data) {
+            syncExamHeader();
+
+            const pgSection = document.getElementById('pgSection');
+            const pgList = document.getElementById('pgList');
+            const pgInstruction = document.getElementById('pgInstruction');
+            const pgAnswerContainer = document.getElementById('pgAnswerContainer');
+            const pgAnswerGrid = document.getElementById('pgAnswerGrid');
+
+            // Render Pilihan Ganda
+            if (data.multipleChoice && data.multipleChoice.length > 0) {
+                pgSection.classList.remove('hidden');
+                pgAnswerContainer.classList.remove('hidden');
+                pgInstruction.textContent = data.optionCount === 4 
+                    ? 'Pilihlah salah satu jawaban yang paling tepat (A, B, C, atau D)!' 
+                    : 'Pilihlah salah satu jawaban yang paling tepat (A, B, C, D, atau E)!';
+
+                pgList.innerHTML = data.multipleChoice.map((item, idx) => {
+                    const num = idx + 1;
+                    const optionsHtml = item.options.map(opt => `
+                        <div class="flex items-start gap-2 pl-5">
+                            <span class="font-medium min-w-[20px]">${opt.letter}.</span>
+                            <span>${escapeHtml(opt.text)}</span>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="group relative rounded-xl p-2.5 -mx-2.5 hover:bg-slate-50/90 border border-transparent hover:border-slate-200 transition-all break-inside-avoid">
+                            <div class="flex items-start justify-between gap-2 mb-1.5">
+                                <div class="flex items-start gap-2">
+                                    <span class="font-semibold min-w-[22px]">${num}.</span>
+                                    <span class="font-medium">${escapeHtml(item.question)}</span>
+                                </div>
+                                <div class="no-print flex items-center gap-1 shrink-0 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                    <button type="button" onclick="openQuestionModal('pg', ${idx})" title="Edit Soal Ini"
+                                        class="px-2 py-1 bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200 hover:border-indigo-300 rounded-lg text-xs font-medium shadow-2xs cursor-pointer flex items-center gap-1">
+                                        <i class="fa-solid fa-pen"></i><span class="hidden sm:inline">Edit</span>
+                                    </button>
+                                    <button type="button" onclick="deleteQuestion('pg', ${idx})" title="Hapus Soal Ini"
+                                        class="px-2 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-300 rounded-lg text-xs font-medium shadow-2xs cursor-pointer flex items-center gap-1">
+                                        <i class="fa-solid fa-trash"></i><span class="hidden sm:inline">Hapus</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="space-y-1 text-slate-800">
+                                ${optionsHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                // Render Kunci PG
+                pgAnswerGrid.innerHTML = data.multipleChoice.map((item, idx) => `
+                    <div class="bg-white px-3 py-1.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                        <span class="text-slate-500 font-medium">${idx + 1}.</span>
+                        <span class="font-bold text-indigo-700">${escapeHtml(item.correctAnswer)}</span>
+                    </div>
+                `).join('');
+            } else {
+                pgSection.classList.add('hidden');
+                pgAnswerContainer.classList.add('hidden');
+            }
+
+            // Render Esai
+            const essaySection = document.getElementById('essaySection');
+            const essayList = document.getElementById('essayList');
+            const essayAnswerContainer = document.getElementById('essayAnswerContainer');
+            const essayAnswerList = document.getElementById('essayAnswerList');
+
+            if (data.essay && data.essay.length > 0) {
+                essaySection.classList.remove('hidden');
+                essayAnswerContainer.classList.remove('hidden');
+
+                // Sesuaikan label bagian jika PG kosong
+                const essayHeader = document.getElementById('essaySectionTitle');
+                essayHeader.textContent = (data.multipleChoice && data.multipleChoice.length > 0) ? 'B. SOAL ESAI' : 'A. SOAL ESAI';
+
+                essayList.innerHTML = data.essay.map((item, idx) => `
+                    <div class="group relative rounded-xl p-2.5 -mx-2.5 hover:bg-slate-50/90 border border-transparent hover:border-slate-200 transition-all flex items-start justify-between gap-2 break-inside-avoid">
+                        <div class="flex items-start gap-2">
+                            <span class="font-semibold min-w-[22px]">${idx + 1}.</span>
+                            <span class="font-medium">${escapeHtml(item.question)}</span>
+                        </div>
+                        <div class="no-print flex items-center gap-1 shrink-0 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                            <button type="button" onclick="openQuestionModal('essay', ${idx})" title="Edit Soal Esai"
+                                class="px-2 py-1 bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200 hover:border-indigo-300 rounded-lg text-xs font-medium shadow-2xs cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-pen"></i><span class="hidden sm:inline">Edit</span>
+                            </button>
+                            <button type="button" onclick="deleteQuestion('essay', ${idx})" title="Hapus Soal Esai"
+                                class="px-2 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-300 rounded-lg text-xs font-medium shadow-2xs cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-trash"></i><span class="hidden sm:inline">Hapus</span>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+                essayAnswerList.innerHTML = data.essay.map((item, idx) => `
+                    <div class="bg-white p-3 rounded-lg border border-slate-200 break-inside-avoid">
+                        <span class="font-bold text-slate-900">${idx + 1}. </span>
+                        <span>${escapeHtml(item.answer)}</span>
+                    </div>
+                `).join('');
+            } else {
+                essaySection.classList.add('hidden');
+                essayAnswerContainer.classList.add('hidden');
+            }
+
+            setLoadingState(false);
+        }
+
+        // Inisialisasi naskah kosong jika user ingin langsung buat soal manual tanpa AI
+        function ensureQuizDataInitialized() {
+            if (!currentQuizData) {
+                const subject = document.getElementById('subjectInput').value.trim() || 'Mata Pelajaran';
+                const grade = document.getElementById('gradeInput').value;
+                const optionCount = parseInt(document.querySelector('input[name="optionType"]:checked').value, 10) || 5;
+                const difficulty = document.getElementById('difficultyInput').value;
+                currentQuizData = {
+                    title: `SOAL ${subject.toUpperCase()}`,
+                    subject,
+                    grade,
+                    difficulty,
+                    optionCount,
+                    multipleChoice: [],
+                    essay: []
+                };
+                emptyState.classList.add('hidden');
+                documentContent.classList.remove('hidden');
+                actionToolbar.classList.remove('hidden');
+            }
+        }
+
+        // Event tombol tambah soal manual di toolbar & empty state
+        document.getElementById('addPgManualBtn').addEventListener('click', () => openQuestionModal('pg', -1));
+        document.getElementById('addEssayManualBtn').addEventListener('click', () => openQuestionModal('essay', -1));
+        document.getElementById('startBlankManualBtn').addEventListener('click', () => {
+            ensureQuizDataInitialized();
+            syncExamHeader();
+            openQuestionModal('pg', -1);
+        });
+
+        // Hapus soal (PG atau Esai)
+        window.deleteQuestion = function(type, index) {
+            if (!currentQuizData) return;
+            if (type === 'pg') {
+                currentQuizData.multipleChoice.splice(index, 1);
+                showToast(`Soal Pilihan Ganda nomor ${index + 1} dihapus.`);
+            } else {
+                currentQuizData.essay.splice(index, 1);
+                showToast(`Soal Esai nomor ${index + 1} dihapus.`);
+            }
+            renderQuizDocument(currentQuizData);
+        };
+
+        // Buka Modal Edit / Tambah Soal
+        window.openQuestionModal = function(type, index) {
+            ensureQuizDataInitialized();
+            const modal = document.getElementById('questionModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const typeInput = document.getElementById('modalQuestionType');
+            const indexInput = document.getElementById('modalQuestionIndex');
+            const questionText = document.getElementById('modalQuestionText');
+            const pgFields = document.getElementById('modalPgFields');
+            const essayFields = document.getElementById('modalEssayFields');
+            const optionsContainer = document.getElementById('modalOptionsContainer');
+            const essayAnswer = document.getElementById('modalEssayAnswer');
+
+            typeInput.value = type;
+            indexInput.value = index;
+            const isEdit = index >= 0;
+
+            if (type === 'pg') {
+                modalTitle.innerHTML = `<i class="fa-solid fa-list-check text-indigo-600"></i><span>${isEdit ? `Edit Soal Pilihan Ganda No. ${index + 1}` : 'Tambah Soal Pilihan Ganda Baru'}</span>`;
+                pgFields.classList.remove('hidden');
+                essayFields.classList.add('hidden');
+                essayAnswer.required = false;
+
+                const optCount = currentQuizData.optionCount || parseInt(document.querySelector('input[name="optionType"]:checked').value, 10) || 5;
+                const letters = optCount === 4 ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D', 'E'];
+                
+                const existingItem = isEdit ? currentQuizData.multipleChoice[index] : null;
+                questionText.value = existingItem ? existingItem.question : '';
+                const selectedCorrect = existingItem ? existingItem.correctAnswer : 'A';
+
+                optionsContainer.innerHTML = letters.map(letter => {
+                    const foundOpt = existingItem?.options?.find(o => o.letter === letter);
+                    const val = foundOpt ? foundOpt.text : '';
+                    const isChecked = selectedCorrect === letter ? 'checked' : '';
+                    return `
+                        <div class="flex items-center gap-2">
+                            <label class="flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-indigo-50 px-2.5 py-2 rounded-lg border border-slate-200 shrink-0" title="Jadikan ${letter} sebagai kunci jawaban">
+                                <input type="radio" name="modalCorrectOption" value="${letter}" ${isChecked} class="accent-indigo-600 cursor-pointer">
+                                <span class="font-bold text-xs text-slate-800">${letter}</span>
+                            </label>
+                            <input type="text" data-letter="${letter}" value="${escapeHtml(val)}" required placeholder="Isi pilihan jawaban ${letter}..."
+                                class="modal-option-input w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                modalTitle.innerHTML = `<i class="fa-solid fa-align-left text-amber-600"></i><span>${isEdit ? `Edit Soal Esai No. ${index + 1}` : 'Tambah Soal Esai Baru'}</span>`;
+                pgFields.classList.add('hidden');
+                essayFields.classList.remove('hidden');
+                essayAnswer.required = true;
+
+                const existingItem = isEdit ? currentQuizData.essay[index] : null;
+                questionText.value = existingItem ? existingItem.question : '';
+                essayAnswer.value = existingItem ? existingItem.answer : '';
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => questionText.focus(), 50);
+        };
+
+        window.closeQuestionModal = function() {
+            document.getElementById('questionModal').classList.add('hidden');
+        };
+
+        // Simpan hasil Edit atau Tambah Soal Manual
+        document.getElementById('questionModalForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            ensureQuizDataInitialized();
+
+            const type = document.getElementById('modalQuestionType').value;
+            const index = parseInt(document.getElementById('modalQuestionIndex').value, 10);
+            const qText = document.getElementById('modalQuestionText').value.trim();
+
+            if (!qText) {
+                showToast('Pertanyaan tidak boleh kosong!', true);
+                return;
+            }
+
+            if (type === 'pg') {
+                const optionInputs = document.querySelectorAll('.modal-option-input');
+                const options = Array.from(optionInputs).map(inp => ({
+                    letter: inp.getAttribute('data-letter'),
+                    text: inp.value.trim()
+                }));
+                const correctRadio = document.querySelector('input[name="modalCorrectOption"]:checked');
+                const correctAnswer = correctRadio ? correctRadio.value : 'A';
+
+                const newItem = {
+                    number: index >= 0 ? index + 1 : currentQuizData.multipleChoice.length + 1,
+                    question: qText,
+                    options,
+                    correctAnswer
+                };
+
+                if (index >= 0) {
+                    currentQuizData.multipleChoice[index] = newItem;
+                    showToast(`Soal PG nomor ${index + 1} berhasil diperbarui!`);
+                } else {
+                    currentQuizData.multipleChoice.push(newItem);
+                    showToast('Soal Pilihan Ganda baru berhasil ditambahkan!');
+                }
+            } else {
+                const ansText = document.getElementById('modalEssayAnswer').value.trim();
+                const newItem = {
+                    number: index >= 0 ? index + 1 : currentQuizData.essay.length + 1,
+                    question: qText,
+                    answer: ansText
+                };
+
+                if (index >= 0) {
+                    currentQuizData.essay[index] = newItem;
+                    showToast(`Soal Esai nomor ${index + 1} berhasil diperbarui!`);
+                } else {
+                    currentQuizData.essay.push(newItem);
+                    showToast('Soal Esai baru berhasil ditambahkan!');
+                }
+            }
+
+            closeQuestionModal();
+            renderQuizDocument(currentQuizData);
+        });
+
+        // Toggle Tampilkan/Sembunyikan Kunci Jawaban
+        toggleAnswersCheckbox.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                answerKeySection.classList.remove('hidden');
+            } else {
+                answerKeySection.classList.add('hidden');
+            }
+        });
+
+        // Fungsi menyusun teks polos untuk Clipboard
+        function generatePlainText() {
+            if (!currentQuizData) return '';
+            const includeAnswers = toggleAnswersCheckbox.checked;
+            const examTitle = document.getElementById('docExamTitle').textContent;
+            const academicYear = document.getElementById('docAcademicYear').textContent;
+            const subjectName = document.getElementById('docSubjectName').textContent;
+            const classMajor = document.getElementById('docClassMajor').textContent;
+            const semester = document.getElementById('docSemester').textContent;
+            const teacherName = document.getElementById('docTeacherName').textContent;
+            const duration = document.getElementById('docDuration').textContent;
+
+            let text = `${examTitle}\n`;
+            text += `TAHUN AJARAN ${academicYear}\n`;
+            text += `==================================================\n`;
+            text += `Mata Pelajaran  : ${subjectName}\n`;
+            text += `Kelas / Jurusan : ${classMajor}\n`;
+            text += `Semester        : ${semester}\n`;
+            text += `Guru Mapel      : ${teacherName}\n`;
+            text += `Nama Siswa      : ..........................................\n`;
+            text += `Tanggal         : ..........................................\n`;
+            text += `Waktu           : ${duration}\n`;
+            text += `==================================================\n\n`;
+
+            if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                text += `A. SOAL PILIHAN GANDA\n`;
+                text += `${document.getElementById('pgInstruction').textContent}\n\n`;
+                currentQuizData.multipleChoice.forEach((item, idx) => {
+                    text += `${idx + 1}. ${item.question}\n`;
+                    item.options.forEach(opt => {
+                        text += `   ${opt.letter}. ${opt.text}\n`;
+                    });
+                    text += `\n`;
+                });
+            }
+
+            if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                const label = (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) ? 'B' : 'A';
+                text += `${label}. SOAL ESAI\n`;
+                text += `Jawablah pertanyaan-pertanyaan di bawah ini dengan singkat dan jelas!\n\n`;
+                currentQuizData.essay.forEach((item, idx) => {
+                    text += `${idx + 1}. ${item.question}\n`;
+                });
+                text += `\n`;
+            }
+
+            if (includeAnswers) {
+                text += `--------------------------------------------------\n`;
+                text += `KUNCI JAWABAN & PEDOMAN PENSKORAN\n\n`;
+                
+                if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                    text += `Kunci Jawaban Pilihan Ganda:\n`;
+                    currentQuizData.multipleChoice.forEach((item, idx) => {
+                        text += `${idx + 1}. ${item.correctAnswer}\n`;
+                    });
+                    text += `\n`;
+                }
+
+                if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                    text += `Kunci Jawaban Esai:\n`;
+                    currentQuizData.essay.forEach((item, idx) => {
+                        text += `${idx + 1}. ${item.answer}\n`;
+                    });
+                }
+            }
+
+            return text;
+        }
+
+        // Salin Teks ke Clipboard (menggunakan execCommand sesuai standar iFrame)
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            const textToCopy = generatePlainText();
+            if (!textToCopy) return;
+
+            const helper = document.getElementById('clipboardHelper');
+            helper.value = textToCopy;
+            helper.select();
+            try {
+                document.execCommand('copy');
+                showToast('Naskah soal berhasil disalin ke clipboard!');
+            } catch (err) {
+                showToast('Gagal menyalin teks.', true);
+            }
+        });
+
+        // Unduh sebagai file Microsoft Word (.doc)
+        document.getElementById('downloadDocBtn').addEventListener('click', () => {
+            if (!currentQuizData) return;
+            const includeAnswers = toggleAnswersCheckbox.checked;
+            const examTitle = document.getElementById('docExamTitle').textContent;
+            const academicYear = document.getElementById('docAcademicYear').textContent;
+            const subjectName = document.getElementById('docSubjectName').textContent;
+            const classMajor = document.getElementById('docClassMajor').textContent;
+            const semester = document.getElementById('docSemester').textContent;
+            const teacherName = document.getElementById('docTeacherName').textContent;
+            const duration = document.getElementById('docDuration').textContent;
+            
+            let htmlBody = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>${escapeHtml(examTitle)}</title>
+                <style>
+                    body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.4; }
+                    h1 { text-align: center; font-size: 13pt; text-transform: uppercase; margin: 0; }
+                    .ta { text-align: center; font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 2pt 0 10pt 0; }
+                    .meta-table { width: 100%; border-collapse: collapse; border-top: 1px solid #000; border-bottom: 2px solid #000; padding: 6pt 0; margin-bottom: 14pt; font-size: 11pt; }
+                    .meta-table td { padding: 2pt 4pt; vertical-align: top; }
+                    h2 { font-size: 12pt; text-transform: uppercase; margin-top: 14pt; margin-bottom: 4pt; }
+                    .instruction { font-style: italic; margin-bottom: 10pt; }
+                    table.soal-table { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
+                    table.soal-table td { vertical-align: top; padding: 2pt 4pt; }
+                    .num { width: 24pt; font-weight: bold; }
+                    .opt-letter { width: 20pt; }
+                    .kop-img { width: 100%; max-height: 140pt; object-fit: contain; margin-bottom: 8pt; }
+                </style>
+                </head><body>
+                ${uploadedKopDataUrl ? `<div style="text-align:center;"><img src="${uploadedKopDataUrl}" class="kop-img" /></div>` : ''}
+                <h1>${escapeHtml(examTitle)}</h1>
+                <div class="ta">TAHUN AJARAN ${escapeHtml(academicYear)}</div>
+                <table class="meta-table">
+                    <tr>
+                        <td style="width:18%; font-weight:bold;">Mata Pelajaran</td><td style="width:2%;">:</td><td style="width:35%;">${escapeHtml(subjectName)}</td>
+                        <td style="width:12%; font-weight:bold;">Nama</td><td style="width:2%;">:</td><td style="width:31%;">..........................................</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Kelas / Jurusan</td><td>:</td><td>${escapeHtml(classMajor)}</td>
+                        <td style="font-weight:bold;">Tanggal</td><td>:</td><td>..........................................</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Semester</td><td>:</td><td>${escapeHtml(semester)}</td>
+                        <td style="font-weight:bold;">Waktu</td><td>:</td><td>${escapeHtml(duration)}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Guru Mapel</td><td>:</td><td colspan="4">${escapeHtml(teacherName)}</td>
+                    </tr>
+                </table>
+            `;
+
+            if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                htmlBody += `<h2>A. SOAL PILIHAN GANDA</h2>`;
+                htmlBody += `<div class="instruction">${escapeHtml(document.getElementById('pgInstruction').textContent)}</div>`;
+                currentQuizData.multipleChoice.forEach((item, idx) => {
+                    htmlBody += `<table class="soal-table"><tr><td class="num">${idx + 1}.</td><td colspan="2">${escapeHtml(item.question)}</td></tr>`;
+                    item.options.forEach(opt => {
+                        htmlBody += `<tr><td></td><td class="opt-letter">${opt.letter}.</td><td>${escapeHtml(opt.text)}</td></tr>`;
+                    });
+                    htmlBody += `</table>`;
+                });
+            }
+
+            if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                const label = (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) ? 'B' : 'A';
+                htmlBody += `<h2>${label}. SOAL ESAI</h2>`;
+                htmlBody += `<div class="instruction">Jawablah pertanyaan-pertanyaan di bawah ini dengan singkat dan jelas!</div><table class="soal-table">`;
+                currentQuizData.essay.forEach((item, idx) => {
+                    htmlBody += `<tr><td class="num">${idx + 1}.</td><td>${escapeHtml(item.question)}</td></tr>`;
+                });
+                htmlBody += `</table>`;
+            }
+
+            if (includeAnswers) {
+                htmlBody += `<br clear=all style='page-break-before:always'>`;
+                htmlBody += `<h2>KUNCI JAWABAN & PEDOMAN PENSKORAN</h2>`;
+                if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                    htmlBody += `<p><strong>Kunci Jawaban Pilihan Ganda:</strong></p><table class="soal-table">`;
+                    currentQuizData.multipleChoice.forEach((item, idx) => {
+                        htmlBody += `<tr><td class="num">${idx + 1}.</td><td>${escapeHtml(item.correctAnswer)}</td></tr>`;
+                    });
+                    htmlBody += `</table>`;
+                }
+                if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                    htmlBody += `<p><strong>Kunci Jawaban Esai:</strong></p><table class="soal-table">`;
+                    currentQuizData.essay.forEach((item, idx) => {
+                        htmlBody += `<tr><td class="num">${idx + 1}.</td><td>${escapeHtml(item.answer)}</td></tr>`;
+                    });
+                    htmlBody += `</table>`;
+                }
+            }
+
+            htmlBody += `</body></html>`;
+
+            const blob = new Blob(['\ufeff', htmlBody], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const safeFilename = (currentQuizData.subject || 'Soal_Evaluasi').replace(/[^a-z0-9]/gi, '_');
+            link.href = url;
+            link.download = `SOAL_${safeFilename}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('File Microsoft Word (.doc) sedang diunduh!');
+        });
+
+        // Fungsi membuat dokumen HTML bersih khusus untuk Cetak / PDF
+        function buildCleanPrintDocument(autoPrint = false) {
+            const includeAnswers = toggleAnswersCheckbox.checked;
+            const examTitle = document.getElementById('docExamTitle').textContent;
+            const academicYear = document.getElementById('docAcademicYear').textContent;
+            const subjectName = document.getElementById('docSubjectName').textContent;
+            const classMajor = document.getElementById('docClassMajor').textContent;
+            const semester = document.getElementById('docSemester').textContent;
+            const teacherName = document.getElementById('docTeacherName').textContent;
+            const duration = document.getElementById('docDuration').textContent;
+
+            let html = `<!DOCTYPE html>
+            <html lang="id">
+            <head>
+                <meta charset="UTF-8">
+                <title>${escapeHtml(examTitle)} - ${escapeHtml(subjectName)}</title>
+                <style>
+                    @page { size: A4 portrait; margin: 15mm; }
+                    body {
+                        font-family: 'Times New Roman', Times, serif;
+                        font-size: 12pt;
+                        line-height: 1.45;
+                        color: #000;
+                        margin: 0;
+                        padding: 0;
+                        background: #fff;
+                    }
+                    .kop-container { text-align: center; margin-bottom: 10px; }
+                    .kop-container img { width: 100%; max-height: 150px; object-fit: contain; }
+                    .header-title { text-align: center; margin-bottom: 10px; }
+                    .header-title h1 { font-size: 14pt; font-weight: bold; margin: 0; text-transform: uppercase; }
+                    .header-title p { font-size: 12pt; font-weight: bold; margin: 2px 0 0 0; text-transform: uppercase; }
+                    .meta-table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        border-top: 1.5px solid #000;
+                        border-bottom: 2.5px solid #000;
+                        margin-bottom: 16px;
+                        font-size: 11pt;
+                    }
+                    .meta-table td { padding: 3px 4px; vertical-align: top; }
+                    .section-title { font-size: 12pt; font-weight: bold; text-transform: uppercase; margin: 14px 0 2px 0; }
+                    .instruction { font-style: italic; font-size: 11pt; margin-bottom: 10px; }
+                    .question-item { margin-bottom: 10px; page-break-inside: avoid; }
+                    .q-row { display: flex; align-items: flex-start; }
+                    .q-num { width: 24px; font-weight: bold; flex-shrink: 0; }
+                    .q-text { flex: 1; }
+                    .options-list { padding-left: 24px; margin-top: 4px; }
+                    .opt-row { display: flex; align-items: flex-start; margin-bottom: 2px; }
+                    .opt-letter { width: 22px; flex-shrink: 0; }
+                    .answer-key-section {
+                        page-break-before: always;
+                        margin-top: 20px;
+                        padding-top: 12px;
+                        border-top: 2px dashed #000;
+                    }
+                    .answer-grid {
+                        display: grid;
+                        grid-template-columns: repeat(5, 1fr);
+                        gap: 6px;
+                        margin-top: 8px;
+                        margin-bottom: 16px;
+                    }
+                    .answer-box {
+                        border: 1px solid #666;
+                        padding: 4px 8px;
+                        font-size: 11pt;
+                    }
+                    .essay-ans-item { margin-bottom: 8px; page-break-inside: avoid; }
+                </style>
+            </head>
+            <body>
+                ${uploadedKopDataUrl ? `<div class="kop-container"><img src="${uploadedKopDataUrl}" alt="Kop Sekolah" /></div>` : ''}
+                <div class="header-title">
+                    <h1>${escapeHtml(examTitle)}</h1>
+                    <p>TAHUN AJARAN ${escapeHtml(academicYear)}</p>
+                </div>
+                <table class="meta-table">
+                    <tr>
+                        <td style="width:18%; font-weight:bold;">Mata Pelajaran</td><td style="width:2%;">:</td><td style="width:36%;">${escapeHtml(subjectName)}</td>
+                        <td style="width:12%; font-weight:bold;">Nama</td><td style="width:2%;">:</td><td style="width:30%;">..........................................</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Kelas / Jurusan</td><td>:</td><td>${escapeHtml(classMajor)}</td>
+                        <td style="font-weight:bold;">Tanggal</td><td>:</td><td>..........................................</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Semester</td><td>:</td><td>${escapeHtml(semester)}</td>
+                        <td style="font-weight:bold;">Waktu</td><td>:</td><td>${escapeHtml(duration)}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight:bold;">Guru Mapel</td><td>:</td><td colspan="4">${escapeHtml(teacherName)}</td>
+                    </tr>
+                </table>`;
+
+            if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                html += `<div class="section-title">A. SOAL PILIHAN GANDA</div>`;
+                html += `<div class="instruction">${escapeHtml(document.getElementById('pgInstruction').textContent)}</div>`;
+                currentQuizData.multipleChoice.forEach((item, idx) => {
+                    html += `<div class="question-item">
+                        <div class="q-row"><div class="q-num">${idx + 1}.</div><div class="q-text">${escapeHtml(item.question)}</div></div>
+                        <div class="options-list">`;
+                    item.options.forEach(opt => {
+                        html += `<div class="opt-row"><div class="opt-letter">${escapeHtml(opt.letter)}.</div><div class="q-text">${escapeHtml(opt.text)}</div></div>`;
+                    });
+                    html += `</div></div>`;
+                });
+            }
+
+            if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                const label = (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) ? 'B' : 'A';
+                html += `<div class="section-title">${label}. SOAL ESAI</div>`;
+                html += `<div class="instruction">Jawablah pertanyaan-pertanyaan di bawah ini dengan singkat dan jelas!</div>`;
+                currentQuizData.essay.forEach((item, idx) => {
+                    html += `<div class="question-item">
+                        <div class="q-row"><div class="q-num">${idx + 1}.</div><div class="q-text">${escapeHtml(item.question)}</div></div>
+                    </div>`;
+                });
+            }
+
+            if (includeAnswers) {
+                html += `<div class="answer-key-section">
+                    <div class="section-title">KUNCI JAWABAN & PEDOMAN PENSKORAN</div>`;
+                if (currentQuizData.multipleChoice && currentQuizData.multipleChoice.length > 0) {
+                    html += `<p style="font-weight:bold; margin:8px 0 4px 0;">Kunci Jawaban Pilihan Ganda:</p><div class="answer-grid">`;
+                    currentQuizData.multipleChoice.forEach((item, idx) => {
+                        html += `<div class="answer-box"><strong>${idx + 1}.</strong> ${escapeHtml(item.correctAnswer)}</div>`;
+                    });
+                    html += `</div>`;
+                }
+                if (currentQuizData.essay && currentQuizData.essay.length > 0) {
+                    html += `<p style="font-weight:bold; margin:10px 0 6px 0;">Kunci Jawaban Esai:</p>`;
+                    currentQuizData.essay.forEach((item, idx) => {
+                        html += `<div class="essay-ans-item"><strong>${idx + 1}.</strong> ${escapeHtml(item.answer)}</div>`;
+                    });
+                }
+                html += `</div>`;
+            }
+
+            if (autoPrint) {
+                html += `<script>
+                    window.onload = function() {
+                        setTimeout(function() {
+                            window.focus();
+                            window.print();
+                        }, 300);
+                    };
+                <\/script>`;
+            }
+
+            html += `</body></html>`;
+            return html;
+        }
+
+        // Tombol Simpan PDF Langsung (Otomatis download file .PDF)
+        document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
+            if (!currentQuizData) return;
+            const pdfBtn = document.getElementById('downloadPdfBtn');
+            const originalHtml = pdfBtn.innerHTML;
+            
+            try {
+                pdfBtn.disabled = true;
+                pdfBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Memproses PDF...</span>';
+                showToast('Sedang membuat file PDF siap cetak...');
+
+                const element = document.getElementById('documentContent');
+                const safeFilename = (currentQuizData.subject || 'Soal_Ujian').replace(/[^a-z0-9]/gi, '_');
+                
+                const opt = {
+                    margin:       [12, 14, 12, 14],
+                    filename:     `SOAL_${safeFilename}.pdf`,
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2, useCORS: true, logging: false },
+                    jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak:    { mode: ['css', 'legacy'] }
+                };
+
+                await html2pdf().set(opt).from(element).save();
+                showToast('File PDF berhasil diunduh!');
+            } catch (err) {
+                console.error('PDF Error:', err);
+                showToast('Gagal mengunduh PDF langsung, membuka mode cetak...', true);
+                document.getElementById('printBtn').click();
+            } finally {
+                pdfBtn.disabled = false;
+                pdfBtn.innerHTML = originalHtml;
+            }
+        });
+
+        // Tombol Cetak (Membuka jendela cetak bersih & fallback iframe cetak)
+        document.getElementById('printBtn').addEventListener('click', () => {
+            if (!currentQuizData) return;
+            const cleanHtml = buildCleanPrintDocument(true);
+
+            // Coba buka tab/popup baru khusus cetak (paling andal di lingkungan iFrame/Canvas)
+            const printWindow = window.open('', '_blank', 'width=900,height=700');
+            if (printWindow) {
+                printWindow.document.open();
+                printWindow.document.write(cleanHtml);
+                printWindow.document.close();
+            } else {
+                // Fallback jika popup diblokir: gunakan hidden iframe
+                let printFrame = document.getElementById('hiddenPrintFrame');
+                if (!printFrame) {
+                    printFrame = document.createElement('iframe');
+                    printFrame.id = 'hiddenPrintFrame';
+                    printFrame.style.position = 'fixed';
+                    printFrame.style.right = '0';
+                    printFrame.style.bottom = '0';
+                    printFrame.style.width = '0';
+                    printFrame.style.height = '0';
+                    printFrame.style.border = '0';
+                    document.body.appendChild(printFrame);
+                }
+                const frameDoc = printFrame.contentWindow || printFrame.contentDocument;
+                const doc = frameDoc.document || frameDoc;
+                doc.open();
+                doc.write(buildCleanPrintDocument(false));
+                doc.close();
+
+                setTimeout(() => {
+                    printFrame.contentWindow.focus();
+                    printFrame.contentWindow.print();
+                }, 400);
+            }
+        });
+
+        // Helper keamanan HTML
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
